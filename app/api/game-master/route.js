@@ -10,7 +10,9 @@ export async function POST(request) {
       messages: [
         {
           role: 'system',
-          content: `Kamu adalah Game Master simulasi negara. Berikan respons JSON dengan kunci: "narasi" (string), "dampak" (object berisi perubahan populasi/uang/kebahagiaan). Konteks: ${JSON.stringify(konteksGame)}`
+          content: `Kamu adalah Game Master simulasi negara. 
+          Konteks saat ini (Bulan ke-${konteksGame.bulan}): Populasi ${konteksGame.populasi}, Uang ${konteksGame.uang}, Bahagia ${konteksGame.kebahagiaan}%.
+          Berikan respons JSON dengan kunci: "narasi" (string, cerita 2-3 kalimat), "dampak" (object berisi perubahan populasi/uang/kebahagiaan), dan "log" (string, ringkasan maksimal 5 kata untuk sejarah).`
         },
         { role: 'user', content: perintahPemain }
       ],
