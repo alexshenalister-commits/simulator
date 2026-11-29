@@ -7,16 +7,30 @@ const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
 )
 
+// DATA PETA 2D (9 WILAYAH)
+const MAP_TILES = [
+  { id: 1, name: 'Ibu Kota', emoji: '🏙️', color: '#37474f' },
+  { id: 2, name: 'Pelabuhan', emoji: '⚓', color: '#0277bd' },
+  { id: 3, name: 'Hutan', emoji: '🌲', color: '#2e7d32' },
+  { id: 4, name: 'Sawah', emoji: '🌾', color: '#f9a825' },
+  { id: 5, name: 'Pegunungan', emoji: '⛰️', color: '#5d4037' },
+  { id: 6, name: 'Tambang', emoji: '⛏️', color: '#616161' },
+  { id: 7, name: 'Pabrik', emoji: '🏭', color: '#6a1b9a' },
+  { id: 8, name: 'Peternakan', emoji: '🐄', color: '#558b2f' },
+  { id: 9, name: 'Danau', emoji: '🌊', color: '#00838f' },
+]
+
 export default function Home() {
   const [role, setRole] = useState(null)
   const [loadingData, setLoadingData] = useState(true)
   
   const [stats, setStats] = useState({ populasi: 0, uang: 0, kebahagiaan: 0, bulan: 1, log: [] })
-  const [narasi, setNarasi] = useState('SISTEM KOMANDO AKTIF. Menunggu instruksi Presiden...')
+  const [narasi, setNarasi] = useState('SISTEM PETA AKTIF. Silakan pilih wilayah operasi.')
   
   // State Pemimpin
   const [perintah, setPerintah] = useState('')
   const [loading, setLoading] = useState(false)
+  const [activeTile, setActiveTile] = useState(MAP_TILES[0]) // Default: Ibu Kota
 
   // State Warga
   const [chatInput, setChatInput] = useState('')
@@ -48,18 +62,20 @@ export default function Home() {
   const kirimPerintah = async () => {
     if (!perintah) return
     setLoading(true)
-    setNarasi('MEMPROSES KEBIJAKAN...')
+    setNarasi(`MEMPROSES KEBIJAKAN DI WILAYAH ${activeTile.name.toUpperCase()}...`)
     try {
+      const promptLengkap = `Lakukan aksi di wilayah ${activeTile.name}: ${perintah}`
+      
       const res = await fetch('/api/game-master', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ perintahPemain: perintah, konteksGame: stats })
+        body: JSON.stringify({ perintahPemain: promptLengkap, konteksGame: stats })
       })
       const hasil = await res.json()
       
       if (!hasil.error) {
         setNarasi(hasil.narasi)
-        const newLog = [...stats.log, `Bln ${stats.bulan}: ${hasil.log || 'Keputusan diambil'}`].slice(-10)
+        const newLog = [...stats.log, `Bln ${stats.bulan}: [${activeTile.name}] ${hasil.log || 'Dikelola'}`].slice(-10)
         const newStats = {
           populasi: stats.populasi + (hasil.dampak?.populasi || 0),
           uang: stats.uang + (hasil.dampak?.uang || 0),
@@ -130,86 +146,101 @@ export default function Home() {
     setLoading(false)
   }
 
-  if (loadingData) return <div style={{ backgroundColor: '#050505', color: '#00ffcc', height: '100vh', display: 'flex', justifyContent: 'center', alignItems: 'center', fontFamily: 'monospace' }}>INISIALISASI NEGARA...</div>
+  if (loadingData) return <div style={{ backgroundColor: '#121212', color: '#00ffcc', height: '100vh', display: 'flex', justifyContent: 'center', alignItems: 'center', fontFamily: 'monospace' }}>MEMUAT PETA...</div>
 
-  // --- TAMPILAN LOGIN (COMMAND CENTER) ---
   if (!role) {
     return (
-      <main style={{ backgroundColor: '#050505', color: 'white', height: '100vh', display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: 20, fontFamily: 'monospace' }}>
+      <main style={{ backgroundColor: '#121212', color: 'white', height: '100vh', display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: 20, fontFamily: 'monospace' }}>
         <div style={{ textAlign: 'center', marginBottom: '40px' }}>
           <h1 style={{ color: '#00ffcc', textShadow: '0 0 10px #00ffcc', fontSize: '28px', margin: '0 0 10px 0' }}>REPUBLIK NUSANTARA</h1>
-          <p style={{ color: '#888', fontSize: '12px' }}>SISTEM KENDALI TERPUSAT v1.0</p>
+          <p style={{ color: '#888', fontSize: '12px' }}>PETA WILAYAH 2D</p>
         </div>
-        <button onClick={() => handleLogin('pemimpin')} style={{ padding: '15px', marginBottom: '15px', backgroundColor: 'transparent', color: '#ffcc00', border: '2px solid #ffcc00', borderRadius: '5px', fontSize: '16px', fontWeight: 'bold', cursor: 'pointer', boxShadow: '0 0 10px rgba(255, 204, 0, 0.2)' }}>👑 AKSES PRESIDEN</button>
-        <button onClick={() => handleLogin('warga')} style={{ padding: '15px', backgroundColor: 'transparent', color: '#00ffcc', border: '2px solid #00ffcc', borderRadius: '5px', fontSize: '16px', fontWeight: 'bold', cursor: 'pointer', boxShadow: '0 0 10px rgba(0, 255, 204, 0.2)' }}>🧑‍🌾 AKSES WARGA SIPIL</button>
+        <button onClick={() => handleLogin('pemimpin')} style={{ padding: '15px', marginBottom: '15px', backgroundColor: '#ffcc00', color: '#000', border: 'none', borderRadius: '5px', fontSize: '16px', fontWeight: 'bold' }}>👑 MASUK SEBAGAI PRESIDEN</button>
+        <button onClick={() => handleLogin('warga')} style={{ padding: '15px', backgroundColor: '#00ffcc', color: '#000', border: 'none', borderRadius: '5px', fontSize: '16px', fontWeight: 'bold' }}>🧑‍🌾 MASUK SEBAGAI WARGA</button>
       </main>
     )
   }
 
-  // --- TAMPILAN GAME (DASHBOARD) ---
   return (
-    <main style={{ padding: '0', maxWidth: 600, margin: 'auto', backgroundColor: '#0a0a0a', color: 'white', minHeight: '100vh', fontFamily: 'monospace' }}>
+    <main style={{ padding: '0', maxWidth: 600, margin: 'auto', backgroundColor: '#121212', color: 'white', minHeight: '100vh', fontFamily: 'monospace' }}>
       
-      {/* HUD ATAS (Sticky) */}
-      <div style={{ position: 'sticky', top: 0, zIndex: 10, backgroundColor: 'rgba(10,10,10,0.95)', borderBottom: '2px solid #333', padding: '15px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div>
-          <h1 style={{ margin: 0, fontSize: '16px', color: '#00ffcc', letterSpacing: '1px' }}>REPUBLIK NUSANTARA</h1>
-          <p style={{ margin: 0, fontSize: '11px', color: '#888' }}>TAHUN {Math.ceil(stats.bulan/12)} - BULAN {stats.bulan}</p>
+      {/* HEADER STATS */}
+      <div style={{ position: 'sticky', top: 0, zIndex: 10, backgroundColor: '#1e1e1e', borderBottom: '1px solid #333', padding: '10px 15px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '5px' }}>
+          <h1 style={{ margin: 0, fontSize: '14px', color: '#00ffcc' }}>REPUBLIK NUSANTARA</h1>
+          <button onClick={handleLogout} style={{ padding: '4px 8px', fontSize: '10px', backgroundColor: '#ff3333', color: 'white', border: 'none', borderRadius: '3px' }}>LOGOUT</button>
         </div>
-        <button onClick={handleLogout} style={{ padding: '6px 10px', fontSize: '11px', backgroundColor: '#ff3333', color: 'white', border: 'none', borderRadius: '3px', fontWeight: 'bold' }}>DISCONNECT</button>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#aaa' }}>
+          <span>THN {Math.ceil(stats.bulan/12)} - BLN {stats.bulan}</span>
+          <span>👥 {stats.populasi.toLocaleString('id-ID')}</span>
+          <span style={{color: '#ffcc00'}}>💰 {stats.uang.toLocaleString('id-ID')}</span>
+          <span style={{color: stats.kebahagiaan > 50 ? '#00ffcc' : '#ff3333'}}>📈 {stats.kebahagiaan}%</span>
+        </div>
       </div>
 
-      {/* PANEL STATISTIK (Seperti Game HUD) */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1px', backgroundColor: '#333', borderBottom: '1px solid #333' }}>
-        <div style={{ backgroundColor: '#121212', padding: '15px 5px', textAlign: 'center' }}>
-          <div style={{ fontSize: '10px', color: '#888', marginBottom: '5px' }}>POPULASI</div>
-          <strong style={{ fontSize: '20px', color: '#fff' }}>{stats.populasi.toLocaleString()}</strong>
-        </div>
-        <div style={{ backgroundColor: '#121212', padding: '15px 5px', textAlign: 'center' }}>
-          <div style={{ fontSize: '10px', color: '#888', marginBottom: '5px' }}>KAS NEGARA</div>
-          <strong style={{ fontSize: '20px', color: '#ffcc00' }}>${stats.uang.toLocaleString()}</strong>
-        </div>
-        <div style={{ backgroundColor: '#121212', padding: '15px 5px', textAlign: 'center' }}>
-          <div style={{ fontSize: '10px', color: '#888', marginBottom: '5px' }}>STABILITAS</div>
-          <strong style={{ fontSize: '20px', color: stats.kebahagiaan > 50 ? '#00ffcc' : '#ff3333' }}>{stats.kebahagiaan}%</strong>
+      {/* PETA 2D (TAMPIL UNTUK SEMUA) */}
+      <div style={{ padding: '10px' }}>
+        <div style={{ backgroundColor: '#000', border: '1px solid #444', borderRadius: '5px', padding: '10px' }}>
+          <div style={{ fontSize: '10px', color: '#888', marginBottom: '10px', textAlign: 'center' }}>🗺️ PETA WILAYAH NEGARA</div>
+          
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '4px' }}>
+            {MAP_TILES.map(tile => {
+              const isSelected = role === 'pemimpin' && activeTile.id === tile.id
+              return (
+                <div 
+                  key={tile.id}
+                  onClick={() => role === 'pemimpin' && setActiveTile(tile)}
+                  style={{
+                    backgroundColor: tile.color,
+                    height: '65px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    borderRadius: '4px',
+                    border: isSelected ? '3px solid #ffcc00' : '1px solid #222',
+                    cursor: role === 'pemimpin' ? 'pointer' : 'default',
+                    opacity: role === 'pemimpin' && !isSelected ? 0.6 : 1,
+                    transition: 'all 0.2s',
+                    boxShadow: isSelected ? '0 0 10px #ffcc00' : 'none'
+                  }}
+                >
+                  <div style={{ fontSize: '20px' }}>{tile.emoji}</div>
+                  <div style={{ fontSize: '9px', color: '#fff', fontWeight: 'bold', marginTop: '2px' }}>{tile.name}</div>
+                </div>
+              )
+            })}
+          </div>
         </div>
       </div>
 
       {/* LAYAR TERMINAL NARASI */}
-      <div style={{ padding: '15px' }}>
-        <div style={{ backgroundColor: '#000', border: '1px solid #00ffcc', padding: '15px', borderRadius: '5px', color: '#00ffcc', fontSize: '13px', lineHeight: '1.6', boxShadow: 'inset 0 0 10px rgba(0, 255, 204, 0.1)' }}>
-          <div style={{ color: '#888', marginBottom: '5px', fontSize: '10px' }}>&gt; KOMANDO EKSEKUTIF:</div>
+      <div style={{ padding: '0 10px 10px 10px' }}>
+        <div style={{ backgroundColor: '#000', border: '1px solid #00ffcc', padding: '10px', borderRadius: '4px', color: '#00ffcc', fontSize: '11px', lineHeight: '1.5' }}>
           {narasi}
         </div>
       </div>
 
       {/* ================= PANEL PRESIDEN ================= */}
       {role === 'pemimpin' && (
-        <div style={{ padding: '0 15px 15px 15px' }}>
-          
-          {/* PETA SEKTOR (Tombol Cepat) */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '15px' }}>
-            <button onClick={() => setPerintah("Bangun infrastruktur jalan tol di Ibu Kota")} style={{ padding: '10px', backgroundColor: '#1a1a1a', border: '1px solid #444', color: '#fff', textAlign: 'left', fontSize: '12px', borderRadius: '5px' }}>🏙️ Sektor Ibu Kota</button>
-            <button onClick={() => setPerintah("Tingkatkan hasil pertanian dan beri subsidi petani")} style={{ padding: '10px', backgroundColor: '#1a1a1a', border: '1px solid #444', color: '#fff', textAlign: 'left', fontSize: '12px', borderRadius: '5px' }}>🌾 Sektor Agraris</button>
-            <button onClick={() => setPerintah("Bangun pabrik manufaktur besar-besaran")} style={{ padding: '10px', backgroundColor: '#1a1a1a', border: '1px solid #444', color: '#fff', textAlign: 'left', fontSize: '12px', borderRadius: '5px' }}>🏭 Sektor Industri</button>
-            <button onClick={() => setPerintah("Perkuat armada laut dan pelabuhan dagang")} style={{ padding: '10px', backgroundColor: '#1a1a1a', border: '1px solid #444', color: '#fff', textAlign: 'left', fontSize: '12px', borderRadius: '5px' }}>⚓ Sektor Maritim</button>
+        <div style={{ padding: '0 10px 15px 10px' }}>
+          <div style={{ fontSize: '11px', color: '#aaa', marginBottom: '5px' }}>
+            Target Operasi: <strong style={{color: '#ffcc00'}}>{activeTile.emoji} {activeTile.name}</strong>
           </div>
-
-          <textarea value={perintah} onChange={(e) => setPerintah(e.target.value)} placeholder="Ketik instruksi presiden di sini..." style={{ width: '100%', height: '70px', padding: '12px', boxSizing: 'border-box', borderRadius: '5px', backgroundColor: '#121212', border: '1px solid #ffcc00', color: '#fff', fontSize: '13px', resize: 'none' }} />
+          <textarea value={perintah} onChange={(e) => setPerintah(e.target.value)} placeholder={`Ketik instruksi untuk ${activeTile.name}...`} style={{ width: '100%', height: '60px', padding: '10px', boxSizing: 'border-box', borderRadius: '4px', backgroundColor: '#1e1e1e', border: '1px solid #444', color: '#fff', fontSize: '12px', resize: 'none' }} />
           
-          <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
-            <button onClick={kirimPerintah} disabled={loading || !perintah} style={{ flex: 2, padding: '15px', backgroundColor: '#ffcc00', color: '#000', border: 'none', borderRadius: '5px', fontWeight: 'bold', fontSize: '14px' }}>
-              {loading ? 'MEMPROSES...' : 'EKSEKUSI KEBIJAKAN'}
+          <div style={{ display: 'flex', gap: '5px', marginTop: '8px' }}>
+            <button onClick={kirimPerintah} disabled={loading || !perintah} style={{ flex: 2, padding: '12px', backgroundColor: '#ffcc00', color: '#000', border: 'none', borderRadius: '4px', fontWeight: 'bold', fontSize: '12px' }}>
+              {loading ? 'MEMPROSES...' : 'EKSEKUSI'}
             </button>
-            <button onClick={akhiriBulan} disabled={loading} style={{ flex: 1, padding: '15px', backgroundColor: '#333', color: '#fff', border: '1px solid #555', borderRadius: '5px', fontWeight: 'bold', fontSize: '12px' }}>
-              AKHIRI BLN ⏭️
+            <button onClick={akhiriBulan} disabled={loading} style={{ flex: 1, padding: '12px', backgroundColor: '#333', color: '#fff', border: '1px solid #555', borderRadius: '4px', fontWeight: 'bold', fontSize: '11px' }}>
+              BLN DEPAN ⏭️
             </button>
           </div>
 
-          {/* SEJARAH SINGKAT */}
-          <div style={{ marginTop: '20px' }}>
-            <h3 style={{ fontSize: '11px', color: '#666', borderBottom: '1px solid #333', paddingBottom: '5px' }}>LOG ARSIP NEGARA:</h3>
-            <ul style={{ margin: 0, paddingLeft: '15px', fontSize: '11px', color: '#888', lineHeight: '1.6' }}>
+          <div style={{ marginTop: '15px', borderTop: '1px solid #333', paddingTop: '10px' }}>
+            <div style={{ fontSize: '10px', color: '#666', marginBottom: '5px' }}>ARSIP:</div>
+            <ul style={{ margin: 0, paddingLeft: '15px', fontSize: '10px', color: '#888' }}>
               {stats.log.slice().reverse().map((l, i) => <li key={i}>{l}</li>)}
             </ul>
           </div>
@@ -218,30 +249,26 @@ export default function Home() {
 
       {/* ================= PANEL WARGA ================= */}
       {role === 'warga' && (
-        <div style={{ padding: '0 15px 15px 15px' }}>
-          
-          <div style={{ display: 'flex', gap: '10px', marginBottom: '15px' }}>
-            <button onClick={() => aksiWarga('kerja')} disabled={loading} style={{ flex: 1, padding: '15px', backgroundColor: '#00ffcc', color: '#000', border: 'none', borderRadius: '5px', fontWeight: 'bold', fontSize: '13px' }}>BEKERJA (+50)</button>
-            <button onClick={() => aksiWarga('demo')} disabled={loading} style={{ flex: 1, padding: '15px', backgroundColor: '#ff3333', color: '#fff', border: 'none', borderRadius: '5px', fontWeight: 'bold', fontSize: '13px' }}>PROTES (-STABILITAS)</button>
+        <div style={{ padding: '0 10px 15px 10px' }}>
+          <div style={{ display: 'flex', gap: '5px', marginBottom: '10px' }}>
+            <button onClick={() => aksiWarga('kerja')} disabled={loading} style={{ flex: 1, padding: '12px', backgroundColor: '#00ffcc', color: '#000', border: 'none', borderRadius: '4px', fontWeight: 'bold', fontSize: '12px' }}>🔨 BEKERJA (+50)</button>
+            <button onClick={() => aksiWarga('demo')} disabled={loading} style={{ flex: 1, padding: '12px', backgroundColor: '#ff3333', color: '#fff', border: 'none', borderRadius: '4px', fontWeight: 'bold', fontSize: '12px' }}>📢 PROTEST</button>
           </div>
 
-          <div style={{ backgroundColor: '#121212', border: '1px solid #333', borderRadius: '5px', padding: '15px', height: '200px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <div style={{ fontSize: '10px', color: '#666', textAlign: 'center', marginBottom: '5px' }}>-- FREKUENSI WARGA (BUDI) --</div>
+          <div style={{ backgroundColor: '#1e1e1e', border: '1px solid #444', borderRadius: '4px', padding: '10px', height: '180px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {chatHistory.map((chat, i) => (
-              <div key={i} style={{ alignSelf: chat.sender === 'user' ? 'flex-end' : 'flex-start', backgroundColor: chat.sender === 'user' ? '#1a1a1a' : '#003333', color: chat.sender === 'user' ? '#fff' : '#00ffcc', padding: '10px 12px', borderRadius: '3px', maxWidth: '85%', fontSize: '12px', border: chat.sender === 'user' ? '1px solid #444' : '1px solid #00ffcc' }}>
-                <strong style={{ fontSize: '9px', display: 'block', marginBottom: '3px', color: '#888' }}>{chat.sender === 'user' ? 'ANDA' : 'BUDI'}</strong>
+              <div key={i} style={{ alignSelf: chat.sender === 'user' ? 'flex-end' : 'flex-start', backgroundColor: chat.sender === 'user' ? '#333' : '#003333', color: chat.sender === 'user' ? '#fff' : '#00ffcc', padding: '8px 10px', borderRadius: '3px', maxWidth: '85%', fontSize: '11px' }}>
                 {chat.text}
               </div>
             ))}
-            {loadingChat && <div style={{ fontSize: '11px', color: '#666', fontStyle: 'italic' }}>Menunggu balasan...</div>}
           </div>
           
-          <div style={{ display: 'flex', gap: '5px', marginTop: '10px' }}>
-            <input value={chatInput} onChange={(e) => setChatInput(e.target.value)} placeholder="Tanya Budi..." style={{ flex: 1, padding: '12px', borderRadius: '3px', border: '1px solid #333', backgroundColor: '#000', color: '#00ffcc', fontSize: '12px' }} />
-            <button onClick={kirimChat} disabled={loadingChat || !chatInput} style={{ padding: '12px 15px', backgroundColor: '#003333', color: '#00ffcc', border: '1px solid #00ffcc', borderRadius: '3px', fontWeight: 'bold' }}>KIRIM</button>
+          <div style={{ display: 'flex', gap: '5px', marginTop: '8px' }}>
+            <input value={chatInput} onChange={(e) => setChatInput(e.target.value)} placeholder="Tanya Budi..." style={{ flex: 1, padding: '10px', borderRadius: '4px', border: '1px solid #444', backgroundColor: '#1e1e1e', color: '#fff', fontSize: '11px' }} />
+            <button onClick={kirimChat} disabled={loadingChat || !chatInput} style={{ padding: '10px 15px', backgroundColor: '#00ffcc', color: '#000', border: 'none', borderRadius: '4px', fontWeight: 'bold' }}>KIRIM</button>
           </div>
         </div>
       )}
     </main>
   )
-        }
+            }
