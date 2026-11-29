@@ -8,24 +8,18 @@ const supabase = createClient(
 )
 
 export default function Home() {
-  // State untuk Login
   const [role, setRole] = useState(null)
-  
-  // State untuk Game
   const [stats, setStats] = useState({ populasi: 0, uang: 0, kebahagiaan: 0 })
   const [loadingData, setLoadingData] = useState(true)
   const [narasi, setNarasi] = useState('Selamat datang di Negara Simulator.')
-
-  // State untuk Pemimpin
+  
   const [perintah, setPerintah] = useState('')
   const [loading, setLoading] = useState(false)
 
-  // State untuk Warga (Chat AI)
   const [chatInput, setChatInput] = useState('')
   const [chatHistory, setChatHistory] = useState([{ sender: 'ai', text: 'Halo Tuan! Saya Budi, petani di sini. Ada yang bisa saya bantu?' }])
   const [loadingChat, setLoadingChat] = useState(false)
 
-  // Ambil data game
   useEffect(() => {
     async function fetchData() {
       const { data } = await supabase.from('game_state').select('*').eq('id', 1).single()
@@ -34,7 +28,6 @@ export default function Home() {
     }
     fetchData()
     
-    // Cek apakah sudah login sebelumnya
     const savedRole = localStorage.getItem('role')
     if (savedRole) setRole(savedRole)
   }, [])
@@ -49,7 +42,6 @@ export default function Home() {
     localStorage.removeItem('role')
   }
 
-  // Fungsi Khusus Pemimpin
   const kirimPerintah = async () => {
     if (!perintah) return
     setLoading(true)
@@ -71,14 +63,13 @@ export default function Home() {
         setStats(newStats)
         await supabase.from('game_state').update(newStats).eq('id', 1)
       } else {
-        setNarasi(`Error: ${hasil.error}`)
+        setNarasi(`Error AI: ${hasil.error}`)
       }
     } catch (e) { setNarasi(`Gagal: ${e.message}`) }
     setPerintah('')
     setLoading(false)
   }
 
-  // Fungsi Khusus Warga
   const kirimChat = async () => {
     if (!chatInput) return
     const pesanBaru = { sender: 'user', text: chatInput }
@@ -93,20 +84,22 @@ export default function Home() {
         body: JSON.stringify({ pesanWarga: chatInput, konteksGame: stats })
       })
       const hasil = await res.json()
+      
       if (hasil.balasan) {
         setChatHistory(prev => [...prev, { sender: 'ai', text: hasil.balasan }])
+      } else if (hasil.error) {
+        setChatHistory(prev => [...prev, { sender: 'ai', text: "Error API: " + hasil.error }])
       } else {
         setChatHistory(prev => [...prev, { sender: 'ai', text: "Aduh, saya sedang sibuk, Tuan." }])
       }
     } catch (e) {
-      setChatHistory(prev => [...prev, { sender: 'ai', text: "Koneksi terputus." }])
+      setChatHistory(prev => [...prev, { sender: 'ai', text: "Koneksi terputus: " + e.message }])
     }
     setLoadingChat(false)
   }
 
   if (loadingData) return <p style={{textAlign: 'center', marginTop: '50px'}}>Memuat...</p>
 
-  // --- TAMPILAN LOGIN ---
   if (!role) {
     return (
       <main style={{ padding: 20, maxWidth: 600, margin: 'auto', textAlign: 'center', marginTop: '100px' }}>
@@ -118,17 +111,13 @@ export default function Home() {
     )
   }
 
-  // --- TAMPILAN UTAMA (SETELAH LOGIN) ---
   return (
     <main style={{ padding: 20, maxWidth: 600, margin: 'auto', backgroundColor: '#f9f9f9', minHeight: '100vh' }}>
-      
-      {/* HEADER */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
         <h1 style={{ margin: 0, fontSize: '20px' }}>🏛️ Negara Simulator</h1>
         <button onClick={handleLogout} style={{ padding: '5px 10px', fontSize: '12px', backgroundColor: '#ff4d4d', color: 'white', border: 'none', borderRadius: '5px' }}>Logout</button>
       </div>
 
-      {/* STATISTIK (Sama untuk Pemimpin & Warga) */}
       <div style={{ display: 'flex', gap: '10px', marginBottom: '20px' }}>
         <div style={{ flex: 1, padding: '10px', backgroundColor: '#e3f2fd', borderRadius: '8px', textAlign: 'center' }}>
           <div>👥</div><strong>{stats.populasi}</strong><div style={{ fontSize: '10px' }}>Populasi</div>
@@ -141,7 +130,6 @@ export default function Home() {
         </div>
       </div>
 
-      {/* --- TAMPILAN PEMIMPIN --- */}
       {role === 'pemimpin' && (
         <div>
           <div style={{ backgroundColor: '#fff', padding: '15px', borderRadius: '8px', border: '1px solid #ddd', marginBottom: '20px', minHeight: '80px', lineHeight: '1.5' }}>
@@ -155,7 +143,6 @@ export default function Home() {
         </div>
       )}
 
-      {/* --- TAMPILAN WARGA --- */}
       {role === 'warga' && (
         <div>
           <p style={{ fontWeight: 'bold', marginBottom: '5px' }}>💬 Ngobrol dengan Warga AI (Budi)</p>
