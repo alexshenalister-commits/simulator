@@ -1,17 +1,39 @@
 'use client'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { createClient } from '@supabase/supabase-js'
+
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL,
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+)
 
 export default function Home() {
   const [perintah, setPerintah] = useState('')
   const [loading, setLoading] = useState(false)
+  const [loadingData, setLoadingData] = useState(true)
   const [narasi, setNarasi] = useState('Selamat datang, Tuan Presiden. Negara kita masih sangat sederhana. Mulailah membangun!')
   
-  // Ini adalah "State Game" kita
   const [stats, setStats] = useState({
-    populasi: 1000,
-    uang: 5000,
-    kebahagiaan: 50
+    populasi: 0,
+    uang: 0,
+    kebahagiaan: 0
   })
+
+  // Mengambil data dari Supabase saat web dibuka
+  useEffect(() => {
+    async function fetchData() {
+      const { data, error } = await supabase.from('game_state').select('*').eq('id', 1).single()
+      if (data) {
+        setStats({
+          populasi: data.populasi,
+          uang: data.uang,
+          kebahagiaan: data.kebahagiaan
+        })
+      }
+      setLoadingData(false)
+    }
+    fetchData()
+  }, [])
 
   const kirim = async () => {
     if (!perintah) return
@@ -21,10 +43,7 @@ export default function Home() {
       const res = await fetch('/api/game-master', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          perintahPemain: perintah,
-          konteksGame: stats // Kirim stats saat ini ke AI
-        })
+        body: JSON.stringify({ perintahPemain: perintah, konteksGame: stats })
       })
       
       const hasil = await res.json()
@@ -32,29 +51,35 @@ export default function Home() {
       if (hasil.error) {
         setNarasi(`Error: ${hasil.error}`)
       } else {
-        // 1. Tampilkan cerita dari AI
         setNarasi(hasil.narasi)
         
-        // 2. Update angka statistik negara berdasarkan dampak dari AI
-        setStats(prev => ({
-          populasi: prev.populasi + (hasil.dampak?.populasi || 0),
-          uang: prev.uang + (hasil.dampak?.uang || 0),
-          kebahagiaan: Math.min(100, Math.max(0, prev.kebahagiaan + (hasil.dampak?.kebahagiaan || 0))) // Maksimal 100, minimal 0
-        }))
+        // Hitung angka statistik baru
+        const newStats = {
+          populasi: stats.populasi + (hasil.dampak?.populasi || 0),
+          uang: stats.uang + (hasil.dampak?.uang || 0),
+          kebahagiaan: Math.min(100, Math.max(0, stats.kebahagiaan + (hasil.dampak?.kebahagiaan || 0)))
+        }
+        
+        // Tampilkan di layar
+        setStats(newStats)
+        
+        // SIMPAN ANGKA BARU KE DATABASE SUPABASE
+        await supabase.from('game_state').update(newStats).eq('id', 1)
       }
     } catch (e) {
       setNarasi(`Gagal terhubung ke AI: ${e.message}`)
     }
     
-    setPerintah('') // Kosongkan input setelah dikirim
+    setPerintah('')
     setLoading(false)
   }
+
+  if (loadingData) return <p style={{textAlign: 'center', marginTop: '50px'}}>Memuat Negara...</p>
 
   return (
     <main style={{ padding: 20, maxWidth: 600, margin: 'auto', backgroundColor: '#f9f9f9', minHeight: '100vh' }}>
       <h1 style={{ textAlign: 'center', color: '#333' }}>🏛️ Negara Simulator</h1>
       
-      {/* DASHBOARD STATISTIK */}
       <div style={{ display: 'flex', gap: '10px', marginBottom: '20px' }}>
         <div style={{ flex: 1, padding: '15px', backgroundColor: '#e3f2fd', borderRadius: '8px', textAlign: 'center' }}>
           <div style={{ fontSize: '24px' }}>👥</div>
@@ -73,20 +98,10 @@ export default function Home() {
         </div>
       </div>
 
-      {/* KOTAK CERITA / NARASI */}
-      <div style={{ 
-        backgroundColor: '#fff', 
-        padding: '15px', 
-        borderRadius: '8px', 
-        border: '1px solid #ddd',
-        marginBottom: '20px',
-        minHeight: '100px',
-        lineHeight: '1.5'
-      }}>
+      <div style={{ backgroundColor: '#fff', padding: '15px', borderRadius: '8px', border: '1px solid #ddd', marginBottom: '20px', minHeight: '100px', lineHeight: '1.5' }}>
         <em style={{ color: '#555' }}>{narasi}</em>
       </div>
 
-      {/* INPUT PERINTAH */}
       <p style={{ fontWeight: 'bold' }}>Berikan Perintah:</p>
       <textarea
         value={perintah}
@@ -95,23 +110,9 @@ export default function Home() {
         style={{ width: '100%', height: '80px', padding: '10px', boxSizing: 'border-box', borderRadius: '8px', border: '1px solid #ccc' }}
       />
       
-      <button 
-        onClick={kirim} 
-        disabled={loading || !perintah} 
-        style={{ 
-          width: '100%', 
-          padding: '15px', 
-          marginTop: '10px',
-          backgroundColor: loading ? '#ccc' : '#0070f3', 
-          color: 'white',
-          border: 'none',
-          borderRadius: '8px',
-          fontSize: '16px',
-          fontWeight: 'bold'
-        }}
-      >
+      <button onClick={kirim} disabled={loading || !perintah} style={{ width: '100%', padding: '15px', marginTop: '10px', backgroundColor: loading ? '#ccc' : '#0070f3', color: 'white', border: 'none', borderRadius: '8px', fontSize: '16px', fontWeight: 'bold' }}>
         {loading ? '⏳ Memproses...' : '🚀 Kirim Perintah'}
       </button>
     </main>
   )
-          }
+}
