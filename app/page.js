@@ -3,8 +3,8 @@ import { useState, useEffect } from 'react'
 import { createClient } from '@supabase/supabase-js'
 
 const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  process.env.NEXT_PUBLIC_SUPABASE_URL || '',
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
 )
 
 export default function Home() {
@@ -13,22 +13,23 @@ export default function Home() {
   const [loadingData, setLoadingData] = useState(true)
   const [narasi, setNarasi] = useState('Selamat datang, Tuan Presiden. Negara kita masih sangat sederhana. Mulailah membangun!')
   
-  const [stats, setStats] = useState({
-    populasi: 0,
-    uang: 0,
-    kebahagiaan: 0
-  })
+  const [stats, setStats] = useState({ populasi: 0, uang: 0, kebahagiaan: 0 })
 
-  // Mengambil data dari Supabase saat web dibuka
   useEffect(() => {
     async function fetchData() {
-      const { data, error } = await supabase.from('game_state').select('*').eq('id', 1).single()
-      if (data) {
-        setStats({
-          populasi: data.populasi,
-          uang: data.uang,
-          kebahagiaan: data.kebahagiaan
-        })
+      try {
+        const { data, error } = await supabase.from('game_state').select('*').eq('id', 1).single()
+        
+        if (data) {
+          setStats({ populasi: data.populasi, uang: data.uang, kebahagiaan: data.kebahagiaan })
+        } else {
+          // KALAU DATABASE KOSONG, OTOMATIS BUAT BARU!
+          const defaultStats = { id: 1, populasi: 1000, uang: 5000, kebahagiaan: 50 }
+          await supabase.from('game_state').insert([defaultStats])
+          setStats(defaultStats)
+        }
+      } catch (err) {
+        setNarasi(`Gagal konek Database: ${err.message}`)
       }
       setLoadingData(false)
     }
@@ -49,25 +50,24 @@ export default function Home() {
       const hasil = await res.json()
       
       if (hasil.error) {
-        setNarasi(`Error: ${hasil.error}`)
+        setNarasi(`Error AI: ${hasil.error}`)
       } else {
         setNarasi(hasil.narasi)
         
-        // Hitung angka statistik baru
         const newStats = {
           populasi: stats.populasi + (hasil.dampak?.populasi || 0),
           uang: stats.uang + (hasil.dampak?.uang || 0),
           kebahagiaan: Math.min(100, Math.max(0, stats.kebahagiaan + (hasil.dampak?.kebahagiaan || 0)))
         }
         
-        // Tampilkan di layar
         setStats(newStats)
         
-        // SIMPAN ANGKA BARU KE DATABASE SUPABASE
-        await supabase.from('game_state').update(newStats).eq('id', 1)
+        // Simpan ke database
+        const { error } = await supabase.from('game_state').update(newStats).eq('id', 1)
+        if (error) setNarasi(`Gagal simpan ke DB: ${error.message}`)
       }
     } catch (e) {
-      setNarasi(`Gagal terhubung ke AI: ${e.message}`)
+      setNarasi(`Gagal terhubung: ${e.message}`)
     }
     
     setPerintah('')
@@ -106,7 +106,7 @@ export default function Home() {
       <textarea
         value={perintah}
         onChange={(e) => setPerintah(e.target.value)}
-        placeholder="Contoh: Bangun sekolah atau Naikkan pajak"
+        placeholder="Contoh: Bangun sekolah"
         style={{ width: '100%', height: '80px', padding: '10px', boxSizing: 'border-box', borderRadius: '8px', border: '1px solid #ccc' }}
       />
       
